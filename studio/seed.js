@@ -127,3 +127,97 @@ export const seed = {
     },
   ],
 }
+
+// An illustrative network. Older checkpoints retain their original contents.
+function example(id, kind, title, purpose, rules = '') {
+  return {
+    id,
+    parent: '',
+    branch: 'main',
+    author: 'Studio',
+    label: 'Example identity',
+    project: { ...project(id, title, [ch('material', 'Material', [])]), kind, purpose, rules },
+  }
+}
+const link = (to, role) => ({ id: to, to, role, version: to })
+const record = (id, kind, name, text, point) => ({
+  ...txt(id, name, text),
+  kind,
+  from: { item: 'shell', note: point, version: 'b3' },
+})
+const assembly = make('b4', 'b3', 'Connect the design to its purpose', [
+  resonance,
+  section,
+  ch('record', 'Journal', [
+    record(
+      'metal',
+      'Decision',
+      'Use an aluminium shell',
+      'A thin rigid cover could protect the pages without adding a frame. Revisit this choice if the edges dent in a drop test.',
+      'alloy',
+    ),
+    record(
+      'wear',
+      'Test',
+      'Check the finish at the corners',
+      'Rub a coated sample against canvas and inspect the edges in daylight. Compare it with bare aluminium.',
+      'finish',
+    ),
+    record(
+      'seam',
+      'Question',
+      'Can the seam guide the hand?',
+      'Could someone find the opening by touch alone, without a latch or a printed instruction?',
+      'grain',
+    ),
+  ]),
+])
+Object.assign(assembly.project, {
+  title: 'Book computer',
+  kind: 'Undertaking',
+  status: 'In progress',
+  purpose:
+    'A quiet computer that opens like a book. An exploration of touch, material and the rituals of reading.',
+  rules: 'Readers and makers review a physical sample together before committing to a finish.',
+  links: [
+    link('common', 'Part of'),
+    link('atelier', 'Made at'),
+    link('mira', 'Industrial design'),
+    link('noa', 'Materials'),
+    link('eli', 'Reader'),
+  ],
+})
+const ikigair = {
+  ...seed.history.at(-1),
+  id: 'e2',
+  parent: 'e1',
+  label: 'Define the undertaking',
+  project: {
+    ...env,
+    title: 'IKIGAIR',
+    purpose: 'Keep the reasons behind creative work within reach of the people who will continue it.',
+    links: [link('common', 'Part of')],
+    rules: 'Try a change on a branch. Keep the objection and the resulting test beside the proposal.',
+  },
+}
+seed.history.push(
+  example(
+    'common',
+    'Organism',
+    'Common Practice',
+    'A shared practice for people making tools for thought.',
+    'Each undertaking chooses its own process. Bring changes to shared resources to an open review.',
+  ),
+  example(
+    'atelier',
+    'Place',
+    'Porto workshop',
+    'A shared space for studying finishes, building models and testing how they feel in the hand.',
+  ),
+  example('mira', 'Person', 'Mira Costa', 'I design objects that people use every day.'),
+  example('noa', 'Person', 'Noa Ellis', 'I work with wood, metal and surface treatments.'),
+  example('eli', 'Person', 'Eli Park', 'I read on the train and test prototypes on the way home.'),
+  assembly,
+  ikigair,
+)
+seed.at = 'b4'

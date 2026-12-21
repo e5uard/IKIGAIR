@@ -1,6 +1,21 @@
 # IKIGAIR
 
-Continuity 0.3 is a small working environment for keeping creative material together with its annotations, revisions and continuations. The starting collection contains the book computer study and the making of Continuity itself.
+IKIGAIR 0.4 is a small working environment for keeping creative material together with its annotations, revisions and continuations. The starting collection contains the book computer study and the making of Continuity itself.
+## Identity and continuation
+
+Open **Network** to see how Common Practice connects Book computer and IKIGAIR. The example people, place, practice and design journal are fictional. Use **New** to start with a blank identity. The avatar beside the title opens personal settings. Select the stacked portraits to see responsibilities. A person may have different roles in different undertakings.
+
+Open a journal decision and choose **Continue from here**. Try a consequence and assign a follow-up. That person’s page lists open follow-ups on main branches. Opening one takes you to the originating work. Completing or reopening it creates a checkpoint. To start from an artifact, select a pin and choose **Continue → Journal entry**.
+
+Press **V** for checkpoints. Use arrows or J/K and Enter. Press **?** for shortcuts and **Ctrl/⌘ K** to search controls. The comma key opens settings. Use Escape to dismiss a sheet.
+
+### Data boundaries
+
+- Each person, place, undertaking or organism has a stable project ID and its own revision tree. A link records the destination ID, its checkpoint at linking time, a role and an optional explanation. Incoming links and open responsibilities are computed from the current main branches. For a historical destination use **View destination as linked**.
+- A journal entry is a text material with a relationship, a source checkpoint and optional annotation, an event date and a separate recorded time. The same object can be arranged, annotated and used in a point invitation.
+- A profile is a credit chosen by the local operator. Role labels, assigned work and agreements describe what people have recorded. They cannot authenticate a person, enforce a vote or grant site access.
+- HTML workspace copies retain the full local edition history and media. Open one to continue independently. Browser preferences and the hosted invitation service stay outside the file. A single-identity export omits the linked identities. Review sensitive names and older revisions before sharing either format.
+
 
 ![Book computer in the desktop edition](docs/desktop.png)
 
@@ -23,7 +38,7 @@ node dev.js
 
 Open [the studio](http://127.0.0.1:5173/) or [the previous edition](http://127.0.0.1:5173/001). The development server listens on loopback and simulates one developer account for every request. Never expose it to a network. It writes to local.sqlite and files/ in this directory.
 
-Run `node build.js` for the network-independent **Continuity-03.html** and the earlier **Continuity-001.html**. An offline HTML copy holds edits in the current tab. Save a working copy from the centered title menu before closing it. Discovery and invitations require the hosted version.
+Run `node build.js` for the network-independent **IKIGAIR-04.html** and the earlier **Continuity-001.html**. An offline HTML copy holds edits in the current tab. Choose **Take a copy → Entire workspace · HTML** before closing it. Discovery and invitations require the hosted version.
 
 ## Explore
 
@@ -45,6 +60,7 @@ The illustrated product is a generated reconstruction, and the sound is synthesi
 
 ```sh
 node build.js
+python tests/identity.py
 python tests/visual.py
 python tests/handoff.py
 ```

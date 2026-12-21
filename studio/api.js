@@ -21,6 +21,8 @@ const types = [
 const identifier = (x) => typeof x === 'string' && /^[a-zA-Z0-9_-]{1,60}$/.test(x)
 function shape(r) {
   const s = (v, n) => typeof v === 'string' && v.length <= n
+  const optional = (v, n) => v == null || s(v, n)
+  const ref = (v) => v == null || identifier(v)
   const p = r?.project
   const ok = (a) => s(a.author, 150) && identifier(a.id) && s(a.name, 350)
   return (
@@ -31,6 +33,26 @@ function shape(r) {
     s(r.label, 500) &&
     identifier(p?.id) &&
     s(p.title, 100) &&
+    ref(r.actor) &&
+    ref(p.avatar) &&
+    ref(p.journal) &&
+    (!p.kind || ['Person', 'Undertaking', 'Organism', 'Place'].includes(p.kind)) &&
+    optional(p.purpose, 900) &&
+    optional(p.rules, 900) &&
+    optional(p.direction, 450) &&
+    optional(p.affected, 450) &&
+    optional(p.status, 48) &&
+    (p.links == null ||
+      (Array.isArray(p.links) &&
+        p.links.every(
+          (l) =>
+            identifier(l.id) &&
+            identifier(l.to) &&
+            l.to !== p.id &&
+            identifier(l.version) &&
+            s(l.role, 100) &&
+            optional(l.why, 800),
+        ))) &&
     Array.isArray(p.sections) &&
     p.sections.length &&
     p.sections.every(
@@ -41,6 +63,14 @@ function shape(r) {
         c.items.every(
           (m) =>
             ok(m) &&
+            ref(m.related) &&
+            ref(m.actor) &&
+            (m.completed == null || typeof m.completed === 'boolean') &&
+            ref(m.responsible) &&
+            optional(m.review, 500) &&
+            optional(m.kind, 60) &&
+            optional(m.occurred, 10) &&
+            (!m.from || (identifier(m.from.item) && ref(m.from.note) && ref(m.from.version))) &&
             ['text', 'image', 'audio', 'video', 'pdf', 'file'].includes(m.type) &&
             (m.type === 'text' ? s(m.text, 100000) : identifier(m.src)) &&
             Array.isArray(m.notes) &&

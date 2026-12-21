@@ -2,10 +2,11 @@
 const quietMotion = matchMedia('(prefers-reduced-motion: reduce)')
 let audioEngine,
   lastTap = -Infinity
-const preferences = { sound: false, touch: false }
+const preferences = { sound: false, touch: false, shortcuts: true }
 for (const key of Object.keys(preferences)) {
   try {
-    preferences[key] = localStorage.getItem('continuity-' + key) === 'on'
+    const stored = localStorage.getItem('continuity-' + key)
+    if (stored) preferences[key] = stored === 'on'
   } catch {}
 }
 function preference(key, title) {

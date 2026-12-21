@@ -17,9 +17,9 @@ const studio = read('studio/page.html')
   )
   .replace('SEED_HERE', () => JSON.stringify(seed).replaceAll('<', '\\u003c'))
   .replace('JS_HERE', () =>
-    ['senses', 'community', 'main'].map((name) => read('studio/' + name + '.js')).join('\n'),
+    ['senses', 'community', 'lens', 'identity', 'keys', 'main'].map((name) => read('studio/' + name + '.js')).join('\n'),
   )
-fs.writeFileSync('Continuity-03.html', studio.replace('"local":false', '"local":true'))
+fs.writeFileSync('IKIGAIR-04.html', studio.replace('"local":false', '"local":true'))
 const js =
   'const studio=' +
   JSON.stringify(studio) +

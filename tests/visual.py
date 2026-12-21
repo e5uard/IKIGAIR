@@ -7,7 +7,7 @@ from playwright.sync_api import sync_playwright, expect
 out = Path(os.environ.get("REVIEW_DIR", "review"))
 out.mkdir(exist_ok=True)
 root = Path(__file__).resolve().parents[1]
-html = root / "Continuity-03.html"
+html = root / "IKIGAIR-04.html"
 
 def check(browser, width, height):
     phone = width < 600
@@ -19,6 +19,7 @@ def check(browser, width, height):
     page.on("pageerror", lambda exc: errors.append(str(exc)))
     page.route("https://ikigair.test/", lambda route: route.fulfill(path=html))
     page.goto("https://ikigair.test/")
+    page.click("[data-do=studio]")
     page.evaluate("document.fonts.ready")
     def press(selector):
         el = page.locator(selector)
@@ -26,7 +27,7 @@ def check(browser, width, height):
     def capture(name, full=False):
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
         page.screenshot(path=out / f"{size}-{name}.png", full_page=full, animations="disabled")
-    for selector in ("#branch span", "#project span"):
+    for selector in ("#branch span", "#project > span:not(.portrait)"):
         assert page.locator(selector).evaluate("s=>s.scrollWidth<=s.clientWidth"), (size,selector)
     capture("work",True)
     p = page.locator("[data-pic]")
@@ -44,7 +45,7 @@ def check(browser, width, height):
     if not phone:
         page.locator("#catalogRows button").first.hover()
         expect(page.locator("#previewItem")).to_contain_text("metallic")
-        page.locator("#catalogRows button").last.hover()
+        page.locator("#catalogRows [data-do='jump:shell']").hover()
         expect(page.locator("#previewItem img")).to_be_visible()
     capture("index")
     press('[data-do="grid:2"]')

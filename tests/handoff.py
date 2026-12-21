@@ -42,6 +42,7 @@ with sync_playwright() as pw, subprocess.Popen(['node','tests/worker.js'],stdin=
         a.add_init_script('''window.pulses=[];
             Object.defineProperty(navigator,'vibrate',{value:n=>window.pulses.push(n)})''')
         a.goto(root)
+        press(a,"studio")
         a.click('#project')
         assert a.evaluate("typeof audioEngine==='undefined'")
         a.locator('[data-setting=sound]').check()
@@ -69,6 +70,7 @@ with sync_playwright() as pw, subprocess.Popen(['node','tests/worker.js'],stdin=
         a.click('#close')
         b.add_init_script("Object.defineProperty(navigator, 'vibrate', {value:undefined})")
         b.goto(root)
+        press(b,"studio")
         b.click('#project')
         expect(b.locator('[data-setting=touch]')).to_have_count(0)
         b.click('#close')

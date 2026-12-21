@@ -1,4 +1,4 @@
-# Continuity 0.3
+# IKIGAIR 0.4
 
 The root route opens the book computer study from the supplied reference. Its product illustration is an AI reconstruction. The sound is a short synthesized sketch, and the three starting versions are illustrative reconstructions. The undertaking menu also contains Continuity itself. Its first chapters reuse the opening conversation and the earlier study. Live 0.1 entries are separate and accessible under /001.
 
@@ -21,7 +21,7 @@ The hosted Worker scopes new versions and uploads to a site identity. This is ac
 
 Files up to 32 MiB each are stored in R2. D1 stores complete text and layout revisions. Playback and PDF display depend on browser support. Text and metadata are limited to 380,000 serialized characters per snapshot. This is a small-group pilot without quotas or a moderation system.
 
-An exported HTML includes all branches, names, old versions, retained invitation references and media in that undertaking. Open locally in a modern browser. Save a fresh working copy before closing, as offline edits stay in the tab. Exports are built in memory, so use small collections. JSON is a machine-readable archive. There is no automated return import for 0.3.
+An exported HTML includes all branches, names, old versions, retained invitation references and media in that undertaking. Open locally in a modern browser. Save a fresh working copy before closing, as offline edits stay in the tab. Exports are built in memory, so use small collections. JSON is a machine-readable archive. There is no automated return import for 0.4.
 
 ## Development
 

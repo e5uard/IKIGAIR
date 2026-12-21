@@ -102,6 +102,7 @@ function toast(t, ms = 3700) {
 }
 const dialog = $('sheet')
 function pop(title, body, large = false) {
+  dialog.classList.remove('drawer')
   const previous = dialog.offsetHeight
   const changing = dialog.open && $('heading').textContent !== title
   stopMotion(dialog)
@@ -132,6 +133,7 @@ function pop(title, body, large = false) {
     $('close').focus({ preventScroll: true })
   }
   dialog.scrollTop = 0
+  dialog.querySelector('.line.chosen')?.focus()
 }
 function hideSheet() {
   dialog.close()
@@ -186,6 +188,7 @@ function hash(id = '', pin = '') {
   return '#v/' + [at, active, id, pin].join('/')
 }
 function go(e, sec = '', id = '', pin = '', push = true) {
+  leaveHome()
   hideSheet()
   if (visiting) {
     exitVisit()
@@ -209,11 +212,10 @@ function route() {
   if (!local && /^#invite\/[a-zA-Z0-9_-]+$/.test(location.hash))
     return visit(location.hash.slice(8), false)
   exitVisit()
-  if (!location.hash && local) {
-    at = seed.at
-    active = seed.section || 'material'
-    draw()
-    return
+  if (!location.hash) return overview(edition(seed.at), 'journal', false)
+  if (location.hash.startsWith('#home/')) {
+    const [, version, tab] = location.hash.split('/')
+    return overview(edition(version) || current(), tab, false)
   }
   const [tag, v, s, i, n] = location.hash.slice(1).split('/')
   if (tag === 'v' && edition(v)) go(edition(v), s, identifierForRoute(i), identifierForRoute(n), false)
@@ -472,6 +474,7 @@ function block(m) {
       ? btn('origin:' + m.id, 'From ' + esc(item(m.from.item)?.name || 'earlier version'), 'from')
       : '') +
     btn('info:' + m.id, icon('more'), 'more', 'Material options') +
+    (m.kind ? btn('entry:' + m.id, esc(m.kind)) : '') +
     btn('annotate:' + m.id, 'Annotate') +
     btn('continue:' + m.id, 'Continue') +
     '</div></div>'
@@ -479,9 +482,11 @@ function block(m) {
 }
 function draw() {
   const r = current()
-  document.title = r.project.title + ' · Continuity'
+  document.title = r.project.title + ' · IKIGAIR'
   $('branch').innerHTML = icon('branch') + '<span>' + esc(r.branch) + '</span>' + icon('down')
-  $('project').innerHTML = '<span>' + esc(project().title) + '</span>' + icon('more')
+  $('project').innerHTML =
+    portrait(project()) + '<span>' + esc(project().title) + '</span>' + icon('more')
+  projectLenses($('project'))
   $('versions').innerHTML = icon('clock') + pad(path(r).length) + icon('down')
   active = chapter().id
   $('canvas').innerHTML = sections()
@@ -554,7 +559,7 @@ async function commit(label, mutate, { branch, create, focus, section, point } =
   locked = true
   try {
     if (!ready) await refresh()
-    const p = structuredClone(project()),
+    const p = create ? {} : structuredClone(project()),
       id = uid()
     if (create) {
       p.id = id
@@ -572,6 +577,7 @@ async function commit(label, mutate, { branch, create, focus, section, point } =
       project: p,
       label: label.slice(0, 500),
       author: credit,
+      actor: myProfile()?.project.id,
       date: Date.now(),
     }
     if (!local) {
@@ -596,6 +602,7 @@ async function commit(label, mutate, { branch, create, focus, section, point } =
     if (focus && item(focus)?.notes.length === 0) selected[focus] = null
     cue('save')
     move($('versions'), [{ scale: 0.91 }, { scale: 1.04 }, { scale: 1 }])
+    if (local) dirtyProjects.add(p.id)
     if (local && !reminded) {
       reminded = true
       toast('Download a copy before closing this tab', 2700)
@@ -606,7 +613,7 @@ async function commit(label, mutate, { branch, create, focus, section, point } =
   }
 }
 function projects() {
-  const list = [...new Map(entries.map((r) => [r.project.id, head(r)])).values()]
+  const list = directory().filter((r) => typeOf(r.project) === 'Undertaking')
   pop(
     'Undertakings',
     '<div class="group">' +
@@ -616,12 +623,15 @@ function projects() {
       row('new', 'New undertaking') +
       (!local ? row('discover', 'Discover') : '') +
       '</div><div class="group">' +
+      row('settings', 'Identity and settings') +
+      row('overview', 'Overview & relationships') +
       row('rename', 'Rename this undertaking') +
       row('share', local ? 'Take a copy' : 'Invite & take a copy') +
       '</div><div class="group">' +
       preference('sound', 'Interface sounds') +
       (navigator.vibrate ? preference('touch', 'Haptics') : '') +
-      row('help', 'How to use 0.3') +
+      row('keys', 'Keyboard shortcuts · ?') +
+      row('help', 'How to use the studio') +
       (!local ? '<a class="line" href="/001">Open the 0.1 archive</a>' : '') +
       '</div>',
   )
@@ -644,7 +654,7 @@ function versions() {
           ),
         )
         .join('') +
-      '</div><p class="small">Editing an earlier state starts another branch.</p>',
+      '</div><p class="small">↑ ↓ Select · Enter to open · Esc to cancel. Editing an earlier state starts another branch.</p>',
   )
 }
 function branches() {
@@ -725,6 +735,13 @@ function choose(m, n) {
   pop(
     m ? 'Continue from ' + (n?.name || m.name) : 'Place',
     (n ? '<p class="small">This response will stay linked to the selected annotation.</p>' : '') +
+      (m
+        ? row(
+            'log:' + m.id + ':' + (n?.id || ''),
+            'Journal entry',
+            'Decision, question, test or consequence',
+          )
+        : '') +
       row('pick', 'Files', 'Images, sound, video, documents or other material') +
       row('write', 'Text', 'Write or paste a passage') +
       (!m
@@ -1024,6 +1041,7 @@ function info(m) {
             ? row('visit:' + m.origin.invitation, 'View invitation')
             : '')
         : '') +
+      linkedWork(m.id) +
       row('whole:' + m.id, 'Continue from this material') +
       row('annotate:' + m.id, 'Annotate') +
       row('notes:' + m.id, 'Annotations · ' + m.notes.length) +
@@ -1174,7 +1192,10 @@ function layout(m) {
   function update() {
     offset = Math.max(0, Math.min(100 - width, offset))
     $('width').style.setProperty('--progress', ((width - 25) / 75) * 100 + '%')
-    $('offset').style.setProperty('--progress', (width === 100 ? 0 : offset / (100 - width)) * 100 + '%')
+    $('offset').style.setProperty(
+      '--progress',
+      (width === 100 ? 0 : offset / (100 - width)) * 100 + '%',
+    )
     $('widthval').textContent = width + '%'
     $('offset').max = 100 - width
     $('offset').value = offset
@@ -1219,15 +1240,28 @@ function share(m) {
       : '') +
       '<p>Download this undertaking with its branches, earlier versions, names and media. Only share it with permission.</p>' +
       row('download', 'Working copy · HTML') +
-      row('json', 'Archive · JSON'),
+      row('json', 'Archive · JSON') +
+      row(
+        'backup',
+        'Entire workspace · HTML',
+        'All identities, connections, private histories and media. Keep this copy private.',
+      ) +
+      row('dataset', 'Entire workspace · JSON'),
   )
 }
-async function download(json) {
+const dirtyProjects = new Set()
+window.addEventListener('beforeunload', (event) => {
+  if (dirtyProjects.size) {
+    event.preventDefault()
+    event.returnValue = true
+  }
+})
+async function download(json, everything = false) {
   await refresh()
-  const list = revisions(),
+  const list = everything ? entries : revisions(),
     data = { local: true, assets: {}, at, section: active, history: list }
   for (const r of list) {
-    for (const m of all(r.project)) {
+    for (const m of [...all(r.project), { src: r.project.avatar, name: r.project.title }]) {
       if (!m.src || data.assets[m.src]) continue
       if (assets[m.src]) data.assets[m.src] = assets[m.src]
       else {
@@ -1246,8 +1280,9 @@ async function download(json) {
       type: json ? 'application/json' : 'text/html',
     }),
   )
-  a.download = project().title + (json ? '.json' : '.html')
+  a.download = (everything ? 'IKIGAIR' : project().title) + (json ? '.json' : '.html')
   a.click()
+  if (!json) for (const r of list) dirtyProjects.delete(r.project.id)
   setTimeout(() => URL.revokeObjectURL(a.href), 8000)
   hideSheet()
 }
@@ -1255,6 +1290,7 @@ async function run(action) {
   const [k, id, pin] = action.split(':'),
     m = item(id),
     n = m && note(m)
+  if (Object.hasOwn(homeActions, k)) return homeActions[k](id, pin)
   switch (k) {
     case 'reveal': {
       const detail = document.querySelector('#visit .annotation')
@@ -1348,8 +1384,16 @@ async function run(action) {
       el.querySelector('button').focus({ preventScroll: true })
       return
     }
-    case 'switch':
-      return go(edition(id))
+    case 'switch': {
+      const checkpoint = !!dialog.querySelector('.timeline')
+      if ($('home').hidden) go(edition(id))
+      else overview(edition(id))
+      if (checkpoint)
+        ($('home').hidden ? $('versions') : $('home').querySelector('[data-do=history]')).focus({
+          preventScroll: true,
+        })
+      return
+    }
     case 'grid': {
       const settle = track('#panel [data-do^="jump:"]', 260)
       indexView(+id)
@@ -1378,12 +1422,7 @@ async function run(action) {
     case 'write':
       return write()
     case 'new':
-      return form(
-        'New undertaking',
-        field('name', 'Name'),
-        () => commit('Start an undertaking', null, { create: value('name') }),
-        'Create',
-      )
+      return editIdentity('Undertaking')
     case 'fork':
       return form(
         'New branch',
@@ -1570,6 +1609,7 @@ async function start() {
     at = r.id
     draw()
   }
+  if (!location.hash) overview(current(), 'journal', false)
 }
 start()
 window.addEventListener('keydown', (e) => {
