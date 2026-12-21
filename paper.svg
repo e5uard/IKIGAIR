@@ -1,0 +1,23 @@
+<svg viewBox="0 0 1000 570" role="img" aria-label="Folded paper study. A line winds into a circle, separates into paths and opens into a field of dots.">
+<defs>
+<linearGradient id="l"><stop stop-color="#f8f6f0"/><stop offset=".6" stop-color="#edeae2"/><stop offset=".98" stop-color="#d5d2c8"/><stop offset="1" stop-color="#bab6ad"/></linearGradient>
+<linearGradient id="m"><stop stop-color="#581e17"/><stop offset=".03" stop-color="#77241a"/><stop offset=".94" stop-color="#a5412d"/><stop offset="1" stop-color="#b95642"/></linearGradient>
+<linearGradient id="r"><stop stop-color="#fdfcf8"/><stop offset=".04" stop-color="#ebe9e0"/><stop offset=".97" stop-color="#f6f4ed"/><stop offset="1" stop-color="#eae7df"/></linearGradient>
+<filter id="shadow" x="-35%" y="-35%" width="180%" height="180%"><feGaussianBlur stdDeviation="13"/></filter>
+<filter id="grain"><feTurbulence type="fractalNoise" baseFrequency=".67" numOctaves="3" stitchTiles="stitch"/><feColorMatrix type="saturate" values="0"/></filter>
+<path id="shape" d="M25 67L342 33L658 70L975 34V502L658 538L342 501L25 535Z"/>
+</defs>
+<use href="#shape" transform="translate(6 16)" fill="#302110" opacity=".23" filter="url(#shadow)"/>
+<use href="#shape" transform="translate(0 3)" fill="#bcb8ae"/>
+<g font-family="Helvetica,Arial" fill="#242320" letter-spacing="-.5">
+<g transform="matrix(1 -.107 0 1 25 67)"><rect width="317" height="468" fill="url(#l)"/>
+<text x="21" y="33" font-size="15">I</text><text x="21" y="437" font-size="20">Intention</text>
+<g id="rings"></g></g>
+<g transform="matrix(1 .117 0 1 342 33)" fill="#fff5df"><rect width="316" height="468" fill="url(#m)"/>
+<text x="21" y="33" font-size="15">II</text><text x="21" y="437" font-size="20">Form</text>
+<g id="paths"></g></g>
+<g transform="matrix(1 -.11356 0 1 658 70)"><rect width="317" height="468" fill="url(#r)"/>
+<text x="21" y="33" font-size="15">III</text><text x="21" y="437" font-size="20">Encounter</text>
+<g id="dots"></g></g></g>
+<clipPath id="crop"><use href="#shape"/></clipPath><use href="#shape" clip-path="url(#crop)" filter="url(#grain)" opacity=".23" style="mix-blend-mode:multiply"/>
+</svg>

@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Continuity · Making the environment</title><style>STYLE_HERE</style></head>
+<body>
+<header>
+<button class="brand" onclick="go('studio')"><svg aria-hidden="true" viewBox="0 0 42 36" width="38" height="34"><g stroke="currentColor" fill="none" stroke-width="2.15" transform="rotate(-32 21 18)"><ellipse cx="13" cy="18" rx="8" ry="13"/><ellipse cx="21" cy="18" rx="8" ry="13"/><ellipse cx="29" cy="18" rx="8" ry="13"/></g></svg>Continuity</button>
+<nav id="views"><button onclick="view('Work')">Work</button><button onclick="view('Journey')">Journey</button><button onclick="view('Index')">Index</button></nav>
+<div class="tools"><button id="info" onclick="guide.showModal()" aria-label="Guide">Guide</button><button class="outline" onclick="invite()"><span id="inviteLabel">Invite</span><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="7" cy="6" r="3"/><path d="M1 17a6 6 0 0 1 12 0M16 5v7m-3.5-3.5h7"/></svg></button></div>
+</header>
+<main>
+<div class="bar"><button onclick="go('studio')" class="project">Making the environment <span>Undertaking 001</span></button><button id="status" onclick="sync()">Connecting…</button></div>
+<div class="split">
+<section id="left">
+<div id="work">
+<div id="paper">STUDY_ART
+<button class="pin" onclick="go('origin')"><span>1</span></button>
+<button class="pin" onclick="go('studio')"><span>2</span></button>
+<button class="pin" onclick="go('encounter')"><span>3</span></button>
+</div>
+<div class="cap"><div><b id="edition"></b> <span id="sub"></span></div><div class="switch" id="variants"><button onclick="go('numbers')">Numbers</button><button onclick="go('words')">Words</button></div></div>
+</div>
+<div id="browse" hidden><div id="browseHead"></div><div id="rows"></div></div>
+</section>
+<article id="read"></article>
+</div>
+<section id="below"></section>
+</main>
+<footer><span>Continuity &nbsp; / &nbsp; 001</span><button onclick="invite()">Copies & exchange</button></footer>
+<dialog id="comparison"><form method="dialog"><button class="close" aria-label="Close">×</button></form>
+<h2>Compare paths</h2><p id="shared"></p><div id="options"></div></dialog>
+<dialog id="guide"><form method="dialog"><button class="close" aria-label="Close">×</button></form>
+<h2>Start anywhere</h2>
+<p>This is the first undertaking, making the environment you’re using. The folded paper is a working study. Its three points lead to an intention, a design choice and an open test.</p>
+<h3>Try the two designs</h3><p>Switch between Numbers and Words. Find the founder’s original words. Open a decision and report where you hesitated. An experience marks its source for review. A later decision can respond without erasing it.</p>
+<h3>Leave another version</h3><p>Choose Continue from here. Pick an alternative to try different labels or ink, or make a revision. In Journey, select an earlier point and switch between Then and Now to see what came later.</p>
+<h3>Carry it forward</h3><p>Invite a colleague with site access or give them a working copy. A copy has its own life. Bring entries back one at a time through the exchange window.</p>
+<p>Names are self-reported. All entries in this edition can be read and copied by everyone with access. Use a pseudonym if appropriate. This pilot has no delete or redaction control.</p></dialog>
+<dialog id="share"><form method="dialog"><button class="close" aria-label="Close">×</button></form><h2 id="shareTitle">Invite someone</h2>
+<div id="online"><p>Grant the person viewer access in the Site’s sharing settings first. A link alone doesn’t grant access. All admitted viewers can add entries.</p>
+<label for="link">Open at this entry</label><input id="link" readonly><button class="outline" onclick="copyLink()" id="copy">Copy link</button></div>
+<h3>Take the work with you</h3><p id="count"></p>
+<button class="dark" onclick="save(true)">Save working copy</button> <button class="outline" onclick="save(false)">Export JSON</button>
+<h3>Bring a contribution back</h3><p>Open a trusted JSON export from this edition or the earlier paper study. Review each new entry before adding it. Earlier entries must come first.</p>
+<input id="file" type="file" accept=".json,application/json" onchange="loadFile(this)"><div id="exchange"></div></dialog>
+<dialog id="editor"><form id="form"><button class="close" type="button" aria-label="Cancel" onclick="editor.close()">×</button><small id="from"></small><h2>Continue from here</h2>
+<label for="kind">Contribution</label><select id="kind" onchange="kindChange()"><option>Note</option><option>Alternative</option><option>Revision</option><option>Experience</option><option>Question</option><option>Proposal</option><option>Decision</option></select>
+<label for="title">Title</label><input id="title" maxlength="110" required>
+<label for="body" id="prompt">What would you like to add?</label><textarea id="body" maxlength="8000" required rows="4"></textarea>
+<label for="why">Reasoning, evidence or open questions</label><textarea id="why" maxlength="3000" rows="2"></textarea>
+<div id="design"><label>Paper study</label><div class="pair"><select id="labels" aria-label="Point labels"><option>Numbers</option><option>Words</option></select><select id="ink" aria-label="Ink"><option>Oxide</option><option>Cobalt</option><option>Charcoal</option></select></div></div>
+<details><summary>Connect another entry or attach a link</summary><select id="other" aria-label="Related entry"></select><input id="url" aria-label="HTTPS material link" type="url" maxlength="700" pattern="https://.+" placeholder="https://"></details>
+<label for="author">Name or pseudonym</label><input id="author" maxlength="60" required autocomplete="off">
+<p id="notice"></p><p id="error" role="alert"></p><button class="dark full" id="submit">Add contribution</button></form></dialog>
+<div id="toast" role="status" hidden></div>
+<script id="data" type="application/json">SEED_HERE</script>
+<script>SCRIPT_HERE</script></body></html>
