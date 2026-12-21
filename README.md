@@ -3,7 +3,7 @@
 IKIGAIR 0.4 is a small working environment for keeping creative material together with its annotations, revisions and continuations. The starting collection contains the book computer study and the making of Continuity itself.
 ## Identity and continuation
 
-Open **Network** to see how Common Practice connects Book computer and IKIGAIR. The example people, place, practice and design journal are fictional. Use **New** to start with a blank identity. The avatar beside the title opens personal settings. Select the stacked portraits to see responsibilities. A person may have different roles in different undertakings.
+Start in the material thread. Press **H** or select **Overview & relationships** from the title menu. Open **Network** to see how Common Practice connects Book computer and IKIGAIR. The example people, place, practice and design journal are fictional. Use **New** to start with a blank identity. The avatar beside the title opens personal settings. Select the stacked portraits to see responsibilities. A person may have different roles in different undertakings.
 
 Open a journal decision and choose **Continue from here**. Try a consequence and assign a follow-up. That person’s page lists open follow-ups on main branches. Opening one takes you to the originating work. Completing or reopening it creates a checkpoint. To start from an artifact, select a pin and choose **Continue → Journal entry**.
 

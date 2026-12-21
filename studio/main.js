@@ -212,7 +212,7 @@ function route() {
   if (!local && /^#invite\/[a-zA-Z0-9_-]+$/.test(location.hash))
     return visit(location.hash.slice(8), false)
   exitVisit()
-  if (!location.hash) return overview(edition(seed.at), 'journal', false)
+  if (!location.hash) return go(edition(seed.at), seed.section || 'material', '', '', false)
   if (location.hash.startsWith('#home/')) {
     const [, version, tab] = location.hash.split('/')
     return overview(edition(version) || current(), tab, false)
@@ -485,8 +485,7 @@ function draw() {
   document.title = r.project.title + ' · IKIGAIR'
   $('branch').innerHTML = icon('branch') + '<span>' + esc(r.branch) + '</span>' + icon('down')
   $('project').innerHTML =
-    portrait(project()) + '<span>' + esc(project().title) + '</span>' + icon('more')
-  projectLenses($('project'))
+    '<span>' + esc(project().title) + '</span>' + icon('more')
   $('versions').innerHTML = icon('clock') + pad(path(r).length) + icon('down')
   active = chapter().id
   $('canvas').innerHTML = sections()
@@ -1609,7 +1608,6 @@ async function start() {
     at = r.id
     draw()
   }
-  if (!location.hash) overview(current(), 'journal', false)
 }
 start()
 window.addEventListener('keydown', (e) => {

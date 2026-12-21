@@ -11,6 +11,8 @@ with sync_playwright() as pw:
     p.set_default_timeout(5000)
     p.route('https://ikigair.test/',lambda r:r.fulfill(path=root/'IKIGAIR-04.html'))
     p.goto('https://ikigair.test/')
+    expect(p.locator("#branch")).to_be_visible()
+    p.keyboard.press("h")
     key=p.keyboard.press
     def press(a): p.locator('[data-do="'+a+'"]').first.click()
     def submit(): p.click('button.primary')
@@ -99,6 +101,8 @@ with sync_playwright() as pw:
     saved=job.value.path()
     p.route('https://ikigair.test/restored',lambda r:r.fulfill(path=saved,content_type='text/html'))
     p.goto('https://ikigair.test/restored')
+    expect(p.locator("#branch")).to_be_visible()
+    p.keyboard.press("h")
     expect(p.locator('.rows')).to_contain_text('Trial 1')
     key('/')
     expect(p.locator('#directory')).to_contain_text('Reading group')

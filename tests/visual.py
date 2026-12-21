@@ -19,7 +19,6 @@ def check(browser, width, height):
     page.on("pageerror", lambda exc: errors.append(str(exc)))
     page.route("https://ikigair.test/", lambda route: route.fulfill(path=html))
     page.goto("https://ikigair.test/")
-    page.click("[data-do=studio]")
     page.evaluate("document.fonts.ready")
     def press(selector):
         el = page.locator(selector)
