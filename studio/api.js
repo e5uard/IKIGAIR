@@ -54,20 +54,37 @@ function shape(r) {
     )
   )
 }
+async function findEdition(db, owner, id) {
+  const base = starting.find((r) => r.id === id)
+  if (base) return base
+  const row = await db
+    .prepare('SELECT content FROM editions WHERE id=? AND (owner IS NULL OR owner=?)')
+    .bind(id, owner)
+    .first()
+  return row && JSON.parse(row.content)
+}
+const mediaKey = (id, owner) =>
+  id.startsWith('p-') ? 'private/' + encodeURIComponent(owner) + '/' + id : id
 async function art(req, env, url) {
   const db = env.DB
+  const owner = req.headers.get('oai-authenticated-user-id')
+  if (!owner) return reply('Sign in to this site to use the studio.', 401)
+  if (!['GET', 'POST'].includes(req.method)) return reply('Invalid method', 405)
   const write = req.method === 'POST'
   if (
     write &&
-    (req.headers.get('x-studio') !== '02' ||
+    (req.headers.get('x-studio') !== '03' ||
       (req.headers.has('origin') && req.headers.get('origin') !== url.origin))
   )
     return reply('Invalid origin', 403)
+  if (url.pathname.startsWith('/invitations')) return invitations(req, env, url, owner)
   if (url.pathname === '/editions') {
     if (!write) {
       const { results } = await db
-        .prepare('SELECT seq,content FROM editions WHERE seq > ? ORDER BY seq LIMIT 8')
-        .bind(Number(url.searchParams.get('after')) || 0)
+        .prepare(
+          'SELECT seq,content FROM editions WHERE (owner IS NULL OR owner=?) AND seq > ? ORDER BY seq LIMIT 8',
+        )
+        .bind(owner, Number(url.searchParams.get('after')) || 0)
         .all()
       return reply(results.map((row) => ({ seq: row.seq, ...JSON.parse(row.content) })))
     }
@@ -83,19 +100,15 @@ async function art(req, env, url) {
     }
     if (r.parent) {
       if (!identifier(r.parent)) return reply('Invalid parent', 400)
-      const prev =
-        starting.find((a) => a.id === r.parent) ||
-        JSON.parse(
-          (await db.prepare('SELECT content FROM editions WHERE id=?').bind(r.parent).first())
-            ?.content || 'null',
-        )
+      const prev = await findEdition(db, owner, r.parent)
       if (prev?.project?.id !== r.project.id) return reply('Unknown starting point', 400)
     } else if (r.project.id !== r.id) return reply('Missing origin', 400)
+    if (starting.some((e) => e.id === r.id)) return reply('Reserved edition', 400)
     r.date = Date.now()
     delete r.seq
     const result = await db
-      .prepare('INSERT OR IGNORE INTO editions(id,lineage,content) VALUES (?,?,?)')
-      .bind(r.id, JSON.stringify([r.parent || r.id, r.branch]), JSON.stringify(r))
+      .prepare('INSERT OR IGNORE INTO editions(id,lineage,content,owner) VALUES (?,?,?,?)')
+      .bind(r.id, JSON.stringify([owner, r.parent || r.id, r.branch]), JSON.stringify(r), owner)
       .run()
     return result.meta.changes
       ? reply(r)
@@ -106,21 +119,24 @@ async function art(req, env, url) {
     const size = Number(req.headers.get('content-length'))
     if (!types.includes(type) || !size || size > 32 * 1024 * 1024)
       return reply('Choose a file up to 32 MB.', 400)
-    const id = crypto.randomUUID()
-    await env.BUCKET.put(id, req.body, { httpMetadata: { contentType: type } })
+    const id = 'p-' + crypto.randomUUID()
+    await env.BUCKET.put(mediaKey(id, owner), req.body, { httpMetadata: { contentType: type } })
     return reply({ id })
   }
   const id = url.pathname.slice(7)
   if (!identifier(id) || write) return reply('Unknown file', 404)
+  return readMedia(req, env, mediaKey(id, owner))
+}
+async function readMedia(req, env, key) {
   const range = req.headers.get('range')
-  const obj = await env.BUCKET.get(id, range ? { range: req.headers } : undefined)
+  const obj = await env.BUCKET.get(key, range ? { range: req.headers } : undefined)
   if (!obj) return reply('File unavailable', 404)
   const type = obj.httpMetadata?.contentType || 'application/octet-stream'
   const headers = {
     'content-type': type,
     'accept-ranges': 'bytes',
     'x-content-type-options': 'nosniff',
-    'cache-control': 'private, max-age=3600',
+    'cache-control': 'private, no-store',
     'content-security-policy': "default-src 'none'; sandbox",
     'content-length': String(obj.size),
   }

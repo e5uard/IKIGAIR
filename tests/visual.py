@@ -7,7 +7,7 @@ from playwright.sync_api import sync_playwright, expect
 out = Path(os.environ.get("REVIEW_DIR", "review"))
 out.mkdir(exist_ok=True)
 root = Path(__file__).resolve().parents[1]
-html = root / "Continuity-02.html"
+html = root / "Continuity-03.html"
 
 def check(browser, width, height):
     phone = width < 600
@@ -65,6 +65,20 @@ def check(browser, width, height):
     expect(page.locator(".text h3")).to_have_text("Test continuation")
     press(".from")
     expect(page.locator(".headnote")).to_contain_text("wood grain")
+    if width in (320,390,1280,1440):
+        page.goto("https://ikigair.test/#v/e1/study//")
+        page.wait_for_selector("#m-fold")
+        for portion in (0,0.5,1):
+            page.evaluate("ratio=>scrollTo(0,(document.documentElement.scrollHeight-innerHeight)*ratio)",portion)
+            header = page.locator("header").bounding_box()
+            footer = page.locator("#foot").bounding_box()
+            assert abs(header["y"]) < 1 and abs(footer["y"]+footer["height"]-height) < 1
+            if portion == 0.5:
+                capture("scroll")
+            assert page.evaluate("""[...document.querySelectorAll('.tools')].every(el=>
+                el.offsetHeight < 60)""")
+        last=page.locator(".open .tools").last.bounding_box()
+        assert last["y"]+last["height"] <= footer["y"]+1
     assert not errors, errors
     print(size, "OK")
     page.close()

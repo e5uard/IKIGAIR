@@ -16,8 +16,10 @@ const studio = read('studio/page.html')
     ),
   )
   .replace('SEED_HERE', () => JSON.stringify(seed).replaceAll('<', '\\u003c'))
-  .replace('JS_HERE', () => read('studio/main.js'))
-fs.writeFileSync('Continuity-02.html', studio.replace('"local":false', '"local":true'))
+  .replace('JS_HERE', () =>
+    ['senses', 'community', 'main'].map((name) => read('studio/' + name + '.js')).join('\n'),
+  )
+fs.writeFileSync('Continuity-03.html', studio.replace('"local":false', '"local":true'))
 const js =
   'const studio=' +
   JSON.stringify(studio) +
@@ -25,6 +27,8 @@ const js =
   JSON.stringify(seed.history) +
   ';\n' +
   read('studio/api.js') +
+  '\n' +
+  read('studio/invitations.js') +
   '\n' +
   'const html=' +
   JSON.stringify(html) +

@@ -2,13 +2,16 @@ import { DatabaseSync } from 'node:sqlite'
 import { createServer } from 'node:http'
 import fs from 'node:fs'
 import './build.js'
-import app from './dist/server/index.js'
+const { default: app } = await import('./dist/server/index.js')
 export function storage(file = ':memory:') {
   const sql = new DatabaseSync(file)
   if (!sql.prepare("SELECT name FROM sqlite_master WHERE name='entries'").get())
     sql.exec(fs.readFileSync('drizzle/0000_entries.sql', 'utf8'))
   if (!sql.prepare("SELECT name FROM sqlite_master WHERE name='editions'").get())
     sql.exec(fs.readFileSync('drizzle/0001_editions.sql', 'utf8'))
+  sql.exec('PRAGMA foreign_keys=ON')
+  if (!sql.prepare("SELECT name FROM sqlite_master WHERE name='invitations'").get())
+    sql.exec(fs.readFileSync('drizzle/0002_invitations.sql', 'utf8'))
   const files = new Map()
   const BUCKET = {
     async put(id, body, meta) {
@@ -16,15 +19,19 @@ export function storage(file = ':memory:') {
       if (file === ':memory:') files.set(id, { body: bytes, size: bytes.length, ...meta })
       else {
         fs.mkdirSync('files', { recursive: true })
-        fs.writeFileSync('files/' + id, bytes)
-        fs.writeFileSync('files/' + id + '.json', JSON.stringify(meta))
+        fs.writeFileSync('files/' + encodeURIComponent(id), bytes)
+        fs.writeFileSync('files/' + encodeURIComponent(id) + '.json', JSON.stringify(meta))
       }
     },
     async get(id) {
       if (file === ':memory:') return files.get(id)
-      if (!fs.existsSync('files/' + id)) return null
-      const body = fs.readFileSync('files/' + id)
-      return { body, size: body.length, ...JSON.parse(fs.readFileSync('files/' + id + '.json')) }
+      if (!fs.existsSync('files/' + encodeURIComponent(id))) return null
+      const body = fs.readFileSync('files/' + encodeURIComponent(id))
+      return {
+        body,
+        size: body.length,
+        ...JSON.parse(fs.readFileSync('files/' + encodeURIComponent(id) + '.json')),
+      }
     },
   }
   return {
@@ -49,6 +56,8 @@ if (!process.env.TEST) {
   const env = storage('local.sqlite')
   createServer(async (req, res) => {
     try {
+      // Loopback only. Sites injects a verified identity in production.
+      req.headers['oai-authenticated-user-id'] = 'developer'
       const parts = []
       for await (const p of req) parts.push(p)
       const response = await app.fetch(

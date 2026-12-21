@@ -26,7 +26,7 @@ function valid(x) {
 export default {
   async fetch(req, env) {
     const url = new URL(req.url)
-    if (url.pathname === '/editions' || url.pathname.startsWith('/media')) return art(req, env, url)
+    if (/^\/(editions|media|invitations)(\/|$)/.test(url.pathname)) return art(req, env, url)
     if (url.pathname === '/' || url.pathname === '/001')
       return new Response(url.pathname === '/' ? studio : html, {
         headers: {

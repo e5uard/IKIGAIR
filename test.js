@@ -47,13 +47,21 @@ const send = (name, payload, type = 'application/json') =>
   app.fetch(
     new Request('https://studio/' + name, {
       method: 'POST',
-      headers: { 'x-studio': '02', 'content-type': type, 'content-length': String(payload.length) },
+      headers: {
+        'x-studio': '03',
+        'oai-authenticated-user-id': 'alice',
+        'content-type': type,
+        'content-length': String(payload.length),
+      },
       body: payload,
     }),
     db,
   )
 const file = await (await send('media', bytes, 'image/png')).json()
-const download = await app.fetch(new Request('https://studio/media/' + file.id), db)
+const download = await app.fetch(
+  new Request('https://studio/media/' + file.id, { headers: { 'oai-authenticated-user-id': 'alice' } }),
+  db,
+)
 assert.deepEqual(new Uint8Array(await download.arrayBuffer()), bytes)
 assert.equal(download.headers.get('content-type'), 'image/png')
 const study = {
@@ -90,7 +98,70 @@ assert.equal(
     .status,
   200,
 )
-const history = await (await app.fetch(new Request('https://studio/editions'), db)).json()
+const history = await (
+  await app.fetch(
+    new Request('https://studio/editions', { headers: { 'oai-authenticated-user-id': 'alice' } }),
+    db,
+  )
+).json()
 assert.equal(history.length, 2)
 assert.deepEqual(history[0].project, study.project)
 console.log('Media round trip, version history, pin coordinates and competing branch writes passed')
+const call = (user, path, body) =>
+  app.fetch(
+    new Request('https://studio/' + path, {
+      headers: { ...(user ? { 'oai-authenticated-user-id': user } : {}), 'x-studio': '03' },
+      method: body ? 'POST' : 'GET',
+      body: body ? JSON.stringify(body) : undefined,
+    }),
+    db,
+  )
+const get = async (user, path) => (await call(user, path)).json()
+assert.equal((await call(null, 'editions')).status, 401)
+assert.deepEqual(await get('bob', 'editions'), [])
+assert.equal((await call('bob', 'media/' + file.id)).status, 404)
+const prompt = {
+  version: study.id,
+  material: 'sample',
+  point: 'n',
+  question: 'Touch?',
+  author: 'A',
+  listed: false,
+  writable: true,
+}
+assert.equal((await call('bob', 'invitations', prompt)).status, 404)
+const create = async (props) =>
+  'invitations/' + (await (await call('alice', 'invitations', { ...prompt, ...props })).json()).id
+const link = await create({})
+assert.equal((await get('bob', 'invitations')).length, 1)
+const context = await get('bob', link)
+assert.equal(context.material.notes[0].id, 'n')
+assert.equal(context.version, undefined)
+assert.equal(context.material.src, undefined)
+assert.equal(context.owner, undefined)
+assert.deepEqual(new Uint8Array(await (await call('bob', link + '/file')).arrayBuffer()), bytes)
+const other = await create({
+  version: 'b3',
+  material: 'shell',
+  point: 'grain',
+  listed: true,
+  writable: false,
+})
+assert.equal((await get('bob', other)).material.notes.length, 1)
+assert.equal((await get('bob', 'invitations')).length, 2)
+const answer = { author: 'B', body: 'Try oak.' }
+assert.equal((await call('bob', other + '/respond', answer)).status, 403)
+const response = (await (await call('bob', link + '/respond', answer)).json()).id
+assert.equal((await get('alice', link)).responses[0].body, answer.body)
+assert.equal((await call('alice', link + '/withdraw', { response })).status, 403)
+assert.equal((await call('bob', link + '/withdraw', { response })).status, 200)
+assert.equal((await get('alice', link)).responses.length, 0)
+assert.equal((await call('bob', link + '/close', {})).status, 403)
+await call('bob', link + '/respond', answer)
+assert.equal((await call('alice', link + '/close', {})).status, 200)
+assert.equal((await call('bob', link + '/file')).status, 404)
+assert.equal((await call('bob', link)).status, 404)
+assert.equal((await get('alice', 'editions')).length, 2)
+console.log(
+  'Account isolation, discovery, invitation permissions, attribution, withdrawal and closure passed',
+)

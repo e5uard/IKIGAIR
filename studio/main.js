@@ -63,6 +63,7 @@ let entries = seed.history,
   lastQuote,
   locked = false,
   ready = local
+let reminded = false
 let credit = 'Anonymous',
   waiting = null,
   external = false
@@ -101,15 +102,39 @@ function toast(t, ms = 3700) {
 }
 const dialog = $('sheet')
 function pop(title, body, large = false) {
+  const previous = dialog.offsetHeight
+  const changing = dialog.open && $('heading').textContent !== title
+  stopMotion(dialog)
   $('heading').textContent = title
   $('panel').innerHTML = body + '<div role="alert" id="notice"></div>'
   dialog.classList.toggle('large', large)
-  if (!dialog.open) dialog.showModal()
+  if (!dialog.open) {
+    const b = document.activeElement?.getBoundingClientRect()
+    dialog.style.setProperty(
+      '--origin',
+      b && b.width < innerWidth
+        ? (b.left < innerWidth / 3 ? 'left' : b.left > (2 * innerWidth) / 3 ? 'right' : 'center') +
+            ' ' +
+            (b.top < innerHeight / 2 ? 'top' : 'bottom')
+        : 'center',
+    )
+    dialog.showModal()
+  } else if (changing) {
+    move(dialog, [{ height: previous + 'px' }, { height: dialog.offsetHeight + 'px' }], 260)
+    move(
+      $('panel'),
+      [
+        { opacity: 0, translate: '0 8px' },
+        { opacity: 1, translate: '0 0' },
+      ],
+      225,
+    )
+    $('close').focus({ preventScroll: true })
+  }
   dialog.scrollTop = 0
 }
 function hideSheet() {
   dialog.close()
-  dialog.classList.remove('large')
 }
 $('close').onclick = hideSheet
 dialog.onclick = (e) => {
@@ -123,16 +148,18 @@ function fail(err) {
   if (dialog.open) $('notice').textContent = err.message
   else toast(err.message, 6500)
 }
-function form(title, fields, save, label = 'Save') {
+function form(title, fields, save, label = 'Save', notice = '') {
   pop(
     title,
     '<form id="edit">' +
       fields +
       field('by', 'Credit or pseudonym', credit, 60) +
       '<p class="small">' +
-      (local
-        ? 'In this copy only. Download a fresh copy to keep your changes.'
-        : 'Shared with everyone who has access. Earlier versions remain available.') +
+      (notice
+        ? esc(notice)
+        : local
+          ? 'In this copy only. Download a fresh copy to keep your changes.'
+          : 'Private to your studio. Earlier versions remain available.') +
       '</p><button class="primary">' +
       label +
       '</button></form>',
@@ -160,6 +187,10 @@ function hash(id = '', pin = '') {
 }
 function go(e, sec = '', id = '', pin = '', push = true) {
   hideSheet()
+  if (visiting) {
+    exitVisit()
+    checkReplies()
+  } else visitRequest++
   at = e.id
   try {
     localStorage.setItem('continuity-02', at)
@@ -175,6 +206,9 @@ function go(e, sec = '', id = '', pin = '', push = true) {
 }
 const identifierForRoute = (v) => (/^[a-zA-Z0-9_-]+$/.test(v || '') ? v : '')
 function route() {
+  if (!local && /^#invite\/[a-zA-Z0-9_-]+$/.test(location.hash))
+    return visit(location.hash.slice(8), false)
+  exitVisit()
   if (!location.hash && local) {
     at = seed.at
     active = seed.section || 'material'
@@ -185,6 +219,7 @@ function route() {
   if (tag === 'v' && edition(v)) go(edition(v), s, identifierForRoute(i), identifierForRoute(n), false)
   else if (tag && tag !== 'v' && !local) location.replace('/001' + location.hash)
   else {
+    if (tag === 'v') toast('This version belongs to a different studio or is unavailable.')
     at = seed.at
     active = seed.section || 'material'
     draw()
@@ -292,18 +327,34 @@ function bindPlayer(holder) {
 }
 function dragSheet() {
   const handle = dialog.querySelector('.top')
-  let origin = null
+  let origin = null,
+    began = 0,
+    dy = 0
   handle.onpointerdown = (e) => {
     if (e.target.closest('button') || innerWidth > 600 || dialog.scrollTop > 0) return
+    began = performance.now()
+    dy = 0
+    stopMotion(dialog)
     origin = e.clientY
     handle.setPointerCapture(e.pointerId)
   }
   handle.onpointermove = (e) => {
     if (origin == null) return
-    dialog.style.translate = '0 ' + Math.max(0, e.clientY - origin) + 'px'
+    const delta = e.clientY - origin
+    dy = delta < 0 ? -Math.sqrt(-delta) : delta
+    dialog.style.translate = '0 ' + dy + 'px'
   }
   handle.onpointerup = (e) => {
-    if (origin !== null && e.clientY - origin > 78) hideSheet()
+    if (origin === null) return
+    const velocity = dy / Math.max(1, performance.now() - began)
+    if (dy > Math.min(110, dialog.offsetHeight * 0.26) || (dy > 24 && velocity > 0.62)) hideSheet()
+    else
+      move(
+        dialog,
+        [{ translate: '0 ' + dy + 'px' }, { translate: '0 0' }],
+        310,
+        'cubic-bezier(.15,1.35,.35,1)',
+      )
     origin = null
     dialog.style.translate = ''
   }
@@ -314,52 +365,46 @@ function dragSheet() {
 }
 dragSheet()
 
-function mediaBlock(m, n) {
-  const src = esc(source(m))
-  let v = ''
-  if (m.type === 'image')
-    v =
+function mediaBlock(m, n, invitation) {
+  const src = esc(invitation && !m.src ? sharedFile(invitation) : source(m))
+  const id = invitation ? 'shared' : m.id
+  let content
+  if (m.type === 'image') {
+    const pins = m.notes.map((p, j) => {
+      const action = invitation ? 'reveal' : 'point:' + id + ':' + p.id
+      return (
+        '<button class="pin ' +
+        (p === n ? 'on' : '') +
+        '" data-do="' +
+        action +
+        '" aria-label="' +
+        esc(p.name) +
+        '" aria-pressed="' +
+        (p === n) +
+        '" style="--x:' +
+        Number(p.x) +
+        '%;--y:' +
+        Number(p.y) +
+        '%"><i>' +
+        (invitation?.ordinal || j + 1) +
+        '</i></button>'
+      )
+    })
+    content =
       '<img draggable="false" alt="' +
       esc(m.name) +
-      '" data-pic="' +
-      m.id +
-      '" src="' +
+      '" ' +
+      (invitation ? '' : 'data-pic="' + id + '"') +
+      ' src="' +
       src +
       '">' +
-      m.notes
-        .map(
-          (p, j) =>
-            '<button class="pin ' +
-            (p === n ? 'on' : '') +
-            '" data-do="point:' +
-            m.id +
-            ':' +
-            p.id +
-            '" aria-label="' +
-            esc(p.name) +
-            '" style="--x:' +
-            Number(p.x) +
-            '%;--y:' +
-            Number(p.y) +
-            '%"><i>' +
-            (j + 1) +
-            '</i></button>',
-        )
-        .join('')
-  else if (m.type === 'audio') v = playerMarkup(m, src)
+      pins.join('')
+  } else if (m.type === 'audio') content = playerMarkup({ id }, src)
   else if (m.type === 'video')
-    v =
-      '<' +
-      m.type +
-      ' preload="metadata" playsinline controls src="' +
-      src +
-      '" id="av-' +
-      m.id +
-      '"></' +
-      m.type +
-      '>'
+    content =
+      '<video preload="metadata" playsinline controls src="' + src + '" id="av-' + id + '"></video>'
   else if (m.type === 'pdf')
-    v =
+    content =
       '<iframe title="' +
       esc(m.name) +
       '" src="' +
@@ -368,23 +413,22 @@ function mediaBlock(m, n) {
       (Number(n?.page) || 1) +
       '"></iframe>'
   else
-    v =
+    content =
       '<p style="text-align:center;padding:1em"><a href="' +
       src +
       '" download="' +
       esc(m.name) +
       '">Download file</a></p>'
+  const name = invitation
+    ? ''
+    : btn('info:' + id, icon('link') + '<span>' + esc(m.name) + '</span>', 'filename')
   return (
-    '<div class="frame"><button class="filename" data-do="info:' +
-    m.id +
-    '">' +
-    icon('link') +
-    '<span>' +
-    esc(m.name) +
-    '</span></button><div class="stage ' +
+    '<div class="frame">' +
+    name +
+    '<div class="stage ' +
     (m.src === 'book' ? 'book' : '') +
     '">' +
-    v +
+    content +
     '</div></div>'
   )
 }
@@ -479,12 +523,16 @@ function selectPoint(m, id) {
     const temp = document.createElement('div')
     temp.innerHTML = block(m)
     el.querySelector('.notes').replaceWith(temp.querySelector('.notes'))
-    el.querySelectorAll('.pin[data-do]').forEach((b) =>
-      b.classList.toggle('on', b.dataset.do.endsWith(':' + id)),
-    )
+    el.querySelectorAll('.pin[data-do]').forEach((b) => {
+      const on = b.dataset.do.endsWith(':' + id)
+      b.classList.toggle('on', on)
+      b.setAttribute('aria-pressed', String(on))
+    })
   } else el.outerHTML = block(m)
+  touchPoint($('m-' + m.id), n)
   const pinTop = $('m-' + m.id).getBoundingClientRect().top
-  if (pinTop < 0) $('m-' + m.id).scrollIntoView({ block: 'start' })
+  if (pinTop < document.querySelector('header').getBoundingClientRect().bottom)
+    $('m-' + m.id).scrollIntoView({ block: 'start' })
   history.replaceState(null, '', hash(m.id, id))
 }
 async function refresh() {
@@ -492,7 +540,7 @@ async function refresh() {
   let rows
   do {
     const res = await fetch('/editions?after=' + cursor, { cache: 'no-store' })
-    if (!res.ok) throw Error('Could not load the shared edition. Reconnect and reload.')
+    if (!res.ok) throw Error('Could not load your studio. Sign in or reconnect and reload.')
     rows = await res.json()
     for (const r of rows) {
       cursor = Math.max(cursor, r.seq)
@@ -531,7 +579,7 @@ async function commit(label, mutate, { branch, create, focus, section, point } =
       for (let k = 0; k < 2; k++) {
         res = await fetch('/editions', {
           method: 'POST',
-          headers: { 'content-type': 'application/json', 'x-studio': '02' },
+          headers: { 'content-type': 'application/json', 'x-studio': '03' },
           body: JSON.stringify(r),
         })
         if (res.status !== 409) break
@@ -546,8 +594,12 @@ async function commit(label, mutate, { branch, create, focus, section, point } =
     go(r, create ? p.sections[0].id : section || active, focus, point)
     if (!create && !focus && !section) scrollTo(0, top)
     if (focus && item(focus)?.notes.length === 0) selected[focus] = null
-    if (local) toast('In this tab · Download a copy before closing', 4500)
-    else if (r.branch !== name || name.startsWith('from '))
+    cue('save')
+    move($('versions'), [{ scale: 0.91 }, { scale: 1.04 }, { scale: 1 }])
+    if (local && !reminded) {
+      reminded = true
+      toast('Download a copy before closing this tab', 2700)
+    } else if (r.branch !== name || name.startsWith('from '))
       toast('Saved on a separate branch · ' + r.branch)
   } finally {
     locked = false
@@ -562,11 +614,14 @@ function projects() {
         .map((r) => row('switch:' + r.id, r.project.title, '', r.project.id === project().id))
         .join('') +
       row('new', 'New undertaking') +
+      (!local ? row('discover', 'Discover') : '') +
       '</div><div class="group">' +
       row('rename', 'Rename this undertaking') +
-      row('share', 'Invite & take a copy') +
+      row('share', local ? 'Take a copy' : 'Invite & take a copy') +
       '</div><div class="group">' +
-      row('help', 'How to use 0.2') +
+      preference('sound', 'Interface sounds') +
+      (navigator.vibrate ? preference('touch', 'Haptics') : '') +
+      row('help', 'How to use 0.3') +
       (!local ? '<a class="line" href="/001">Open the 0.1 archive</a>' : '') +
       '</div>',
   )
@@ -672,7 +727,15 @@ function choose(m, n) {
     (n ? '<p class="small">This response will stay linked to the selected annotation.</p>' : '') +
       row('pick', 'Files', 'Images, sound, video, documents or other material') +
       row('write', 'Text', 'Write or paste a passage') +
-      (!m ? row('newsec', 'New section') : ''),
+      (!m
+        ? row('newsec', 'New section')
+        : local
+          ? ''
+          : row(
+              'invite:' + m.id + ':' + (n?.id || ''),
+              'Invite someone',
+              'Open a question at this point',
+            )),
   )
 }
 function insert(p, items) {
@@ -742,7 +805,7 @@ async function send(file) {
   else {
     const res = await fetch('/media', {
       method: 'POST',
-      headers: { 'content-type': mime, 'x-studio': '02' },
+      headers: { 'content-type': mime, 'x-studio': '03' },
       body: file,
     })
     if (!res.ok) throw Error('Could not upload ' + file.name)
@@ -819,12 +882,12 @@ window.addEventListener('drop', (e) => {
   if (!e.dataTransfer.files.length) return
   e.preventDefault()
   $('drop').hidden = true
-  if (dialog.open) return
+  if (dialog.open || visiting) return
   target(e)
   files([...e.dataTransfer.files])
 })
 window.addEventListener('paste', (e) => {
-  if (dialog.open) return
+  if (dialog.open || visiting) return
   waiting = { section: active }
   if (e.clipboardData.files.length) {
     e.preventDefault()
@@ -951,6 +1014,16 @@ function info(m) {
     '<div class="by">' +
       esc(m.author) +
       '</div>' +
+      (m.origin
+        ? '<p>' +
+          esc(m.origin.question) +
+          '<br><small>' +
+          esc(m.origin.askedBy) +
+          '</small></p>' +
+          (!local && identifierForRoute(m.origin.invitation)
+            ? row('visit:' + m.origin.invitation, 'View invitation')
+            : '')
+        : '') +
       row('whole:' + m.id, 'Continue from this material') +
       row('annotate:' + m.id, 'Annotate') +
       row('notes:' + m.id, 'Annotations · ' + m.notes.length) +
@@ -964,7 +1037,7 @@ function info(m) {
         : '') +
       row('layout:' + m.id, 'Size & position') +
       row('arrange', 'Arrange') +
-      row('share:' + m.id, 'Share this point') +
+      row('share:' + m.id, local ? 'Take a copy' : 'Share this point') +
       row('remove:' + m.id, 'Remove from this version'),
   )
 }
@@ -984,7 +1057,7 @@ function readNote(m, n) {
       row('reply:' + m.id, 'Continue from this note') +
       row('editnote:' + m.id, 'Edit annotation') +
       (m.type === 'image' ? row('move:' + m.id, 'Move point') : '') +
-      row('share:' + m.id, 'Share this point') +
+      row('share:' + m.id, local ? 'Take a copy' : 'Share this point') +
       row('delnote:' + m.id, 'Remove from this version'),
   )
 }
@@ -997,6 +1070,7 @@ function arrange() {
   )
   const groups = p.sections
   function relocate(a, b) {
+    const settle = track('#list .cell')
     if (!a || a === b) return
     const c = groups.find((c) => c.id === a),
       dest = groups.find((c) => c.id === b || c.items.some((m) => m.id === b))
@@ -1016,12 +1090,15 @@ function arrange() {
       dest.items.splice(pos < 0 ? dest.items.length : pos, 0, entry)
     }
     paint()
+    cue('fold')
+    settle()
   }
   function paint() {
     $('list').replaceChildren()
     function cell(a, list, j, isChap = false) {
       let el = document.createElement('div')
       el.className = 'cell'
+      el.dataset.key = a.id
       el.draggable = true
       el.style.paddingLeft = isChap ? 0 : '16px'
       el.innerHTML = '⠿ <span>' + esc(a.name) + '</span>'
@@ -1127,15 +1204,18 @@ function layout(m) {
   update()
 }
 function share(m) {
-  const link = location.origin + location.pathname + hash(m?.id, note(m || { notes: [] })?.id)
   pop(
-    'Invite & take a copy',
+    local ? 'Take a copy' : 'Invite & take a copy',
     (!local
-      ? '<p class="small">Give someone viewer access in Sites first. Everyone with access can edit and export all shared work.</p><input readonly id="link" value="' +
-        esc(link) +
-        '"><div class="hrow">' +
-        btn('copy', 'Copy link', 'pill') +
-        '</div>'
+      ? (m
+          ? row(
+              'invite:' + m.id + ':' + (note(m)?.id || ''),
+              'Invite to this point',
+              note(m)?.name || m.name,
+            )
+          : all().length
+            ? row('selectInvite', 'Choose a point to share', 'One material and its selected annotation')
+            : '') + row('discover:mine', 'My invitations')
       : '') +
       '<p>Download this undertaking with its branches, earlier versions, names and media. Only share it with permission.</p>' +
       row('download', 'Working copy · HTML') +
@@ -1171,35 +1251,112 @@ async function download(json) {
   setTimeout(() => URL.revokeObjectURL(a.href), 8000)
   hideSheet()
 }
-function run(action) {
+async function run(action) {
   const [k, id, pin] = action.split(':'),
     m = item(id),
     n = m && note(m)
   switch (k) {
+    case 'reveal': {
+      const detail = document.querySelector('#visit .annotation')
+      detail.scrollIntoView({ block: 'nearest', behavior: quietMotion.matches ? 'instant' : 'smooth' })
+      touchPoint($('visit'), visiting.material.notes[0])
+      move(
+        detail,
+        [
+          { borderColor: '#bd490f', backgroundColor: '#fcf1e9' },
+          { borderColor: '#dededc', backgroundColor: 'transparent' },
+        ],
+        850,
+      )
+      return
+    }
+    case 'discover':
+      return discovery(id || 'all')
+    case 'selectInvite':
+      return pop(
+        'Choose material',
+        all()
+          .map((a) => row('invite:' + a.id + ':' + (note(a)?.id || ''), a.name, note(a)?.name))
+          .join(''),
+      )
+    case 'invite':
+      return invite(
+        m,
+        m.notes.find((a) => a.id === pin),
+      )
+    case 'visit':
+      return visit(id)
+    case 'return':
+      return go(current(), active)
+    case 'reload':
+      return visit(visiting.id, false, 'count')
+    case 'respond':
+      return respond()
+    case 'link':
+      return inviteLink()
+    case 'keep': {
+      if (locked) return
+      const control = document.querySelector('[data-do="' + action + '"]')
+      control.disabled = true
+      try {
+        await keep(id)
+      } finally {
+        control.disabled = false
+      }
+      return
+    }
+    case 'withdraw':
+    case 'closeInvite':
+      return pop(
+        id ? 'Withdraw your reply?' : 'Close this invitation?',
+        '<p>' +
+          (id
+            ? 'Your reply will disappear from this invitation.'
+            : 'The link will stop working and all its replies will be removed.') +
+          ' Copies already kept will remain.</p>' +
+          btn('removeShared:' + (id || ''), id ? 'Withdraw reply' : 'Close invitation', 'primary'),
+      )
+    case 'removeShared':
+      return removeShared(id)
     case 'help':
       return pop(
-        'Continuity 0.2',
+        'Continuity 0.3',
         '<p>Drop files into the work or use ＋ to write or upload. Tap an image to pin a note. Choose a number or a note title to browse annotations.</p><p>Select words before Annotate, or pause a recording at the moment you want to discuss. Choose Continue to place a response.</p><p>Use Arrange to move material and the file menu to resize it. Choose the top left branch to try an alternative, or the clock to revisit a version.</p><p>Book computer is an illustrative study based on your sketch. The rendering is generated, the audio synthesized and the numbered starting states reconstructed. Use the title menu to open Continuity.</p><p class="small">' +
           (local
             ? 'Local changes live in this tab. Save a working copy before closing.'
-            : 'Names are self-reported. Shared history includes removed items. Keep sensitive information out.') +
+            : 'New versions are private to you. Choose Continue to share a single material and question. Discover lists open invitations. Credits are self-reported. The 0.1 archive and earlier shared versions remain visible to site members.') +
           '</p>',
       )
     case 'section': {
       if (id === active) return run('chapter')
+      const settle = track('.chap button:first-child', 80)
       active = id
       draw()
       history.replaceState(null, '', hash())
       const el = document.querySelector('section.open')
-      if (el.getBoundingClientRect().top < 0 || el.getBoundingClientRect().top > innerHeight * 0.6)
+      if (
+        el.getBoundingClientRect().top < document.querySelector('header').offsetHeight ||
+        el.getBoundingClientRect().top > innerHeight * 0.6
+      )
         el.scrollIntoView({ block: 'start' })
+      settle()
+      cue('fold')
+      move(el.querySelector('.block'), [
+        { opacity: 0, translate: '0 -9px' },
+        { opacity: 1, translate: '0 0' },
+      ])
       el.querySelector('button').focus({ preventScroll: true })
       return
     }
     case 'switch':
       return go(edition(id))
-    case 'grid':
-      return indexView(+id)
+    case 'grid': {
+      const settle = track('#panel [data-do^="jump:"]', 260)
+      indexView(+id)
+      settle()
+      document.querySelector('[data-do="grid:' + id + '"]').focus({ preventScroll: true })
+      return
+    }
     case 'jump':
       return go(current(), '', id)
     case 'place':
@@ -1347,15 +1504,7 @@ function run(action) {
     case 'share':
       return share(m)
     case 'copy':
-      return navigator.clipboard
-        .writeText(val('link'))
-        .then(() => {
-          hideSheet()
-          toast('Link copied')
-        })
-        .catch(() => {
-          $('link').select()
-        })
+      return copyInvitation()
     case 'download':
     case 'json':
       return download(k === 'json')
@@ -1401,12 +1550,16 @@ $('index').onclick = () => indexView()
 $('arrange').onclick = arrange
 $('place').onclick = () => choose()
 async function start() {
+  if (!local) $('foot').insertAdjacentHTML('beforeend', btn('discover', 'Discover', 'find'))
+  const arriving = !local && location.hash.startsWith('#invite/')
+  if (arriving) document.body.classList.add('visiting')
   draw()
   try {
     await refresh()
   } catch (e) {
     fail(e)
   }
+  if (!arriving) checkReplies()
   if (location.hash) route()
   else if (!local) {
     let r = head()
@@ -1420,6 +1573,15 @@ async function start() {
 }
 start()
 window.addEventListener('keydown', (e) => {
+  const pin = e.target.closest?.('[data-do^="point:"]')
+  if (pin && ['ArrowRight', 'ArrowDown', 'ArrowUp', 'ArrowLeft'].includes(e.key)) {
+    e.preventDefault()
+    const pins = [...pin.parentElement.querySelectorAll('.pin[data-do]')]
+    const step = ['ArrowDown', 'ArrowRight'].includes(e.key) ? 1 : -1
+    const next = pins[(pins.indexOf(pin) + step + pins.length) % pins.length]
+    next.focus({ preventScroll: true })
+    if (!next.classList.contains('on')) next.click()
+  }
   if (e.key === 'Escape') {
     mode = ''
     document.querySelectorAll('.target').forEach((t) => t.remove())
@@ -1430,6 +1592,18 @@ if (!local)
     try {
       const before = head()
       await refresh()
+      checkReplies()
+      if (visiting && !dialog.open && !document.hidden) {
+        const prev = visiting
+        try {
+          const update = await exchange('/' + prev.id)
+          if (
+            visiting === prev &&
+            update.responses.map((a) => a.id).join() !== prev.responses.map((a) => a.id).join()
+          )
+            $('replyCount').innerHTML = btn('reload', 'Replies changed · Refresh', 'pill')
+        } catch {}
+      }
       if (head() !== before && head().id !== at) toast('New work available in History')
     } catch {}
   }, 15000)
